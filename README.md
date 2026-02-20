@@ -91,9 +91,105 @@ To disable a module, simply remove its file from `modules/enabled` and remove it
 
 <img width="400px" src="/doc/images/ha_options.png">
 
-- You must enable the "Allow the device to perform Home Assistant actions." option in the ESPHome integration to Home Assistant to control devices.
-- Install custom component for forecasts and covers for media player from [here](https://github.com/alaltitov/homeassistant-display-tools).
-- Copy repository to vscode or to esphome folder of your Home Assistant. Change in substitutions.yaml and config.yaml (light folder) your entities in all widgets (only in substitution, in code everything will be substituted automatically).
+- You must enable the "Allow the device to perform Home Assistant actions." option in the ESPHome integration in Home Assistant.
+- Copy this repository to VS Code or your Home Assistant ESPHome folder.
+- Update your entities in substitutions files (`substitutions.yaml`, and widget-specific substitutions such as light config).
+
+### Install Display Tools (required for forecasts)
+
+Display Tools repository: https://github.com/alaltitov/homeassistant-display-tools  
+HACS project: https://hacs.xyz/
+
+#### Option A: HACS (recommended)
+1. Open **HACS → Integrations**.
+2. Open menu **(⋮) → Custom repositories**.
+3. Add repository `alaltitov/homeassistant-display-tools` with category **Integration**.
+4. Install the integration from HACS.
+5. Restart Home Assistant.
+6. Go to **Settings → Devices & Services** and add integration **Display Tools**.
+
+#### Option B: Manual install
+1. Copy `custom_components/display_tools` to `/config/custom_components/display_tools`.
+2. Restart Home Assistant.
+3. Go to **Settings → Devices & Services** and add integration **Display Tools**.
+
+## 🌦️ Weather setup
+
+### 1) Find the correct weather entity
+- Use the weather entity that your Home Assistant Weather card uses for current conditions.
+- In Home Assistant, open the Weather card, check card configuration, and copy the `entity` value (example: `weather.home_assistant`).
+- Set this entity in `src/common/substitutions.yaml`:
+
+```yaml
+weather_entity: "weather.home_assistant"
+```
+
+### 2) Verify weather data and forecast source
+- Open **Developer Tools → States** and inspect your weather entity:
+  - `state` (current condition, for example `sunny`, `cloudy`, `rainy`)
+  - `attributes` (temperature, humidity, wind speed, etc.)
+- Then open **Developer Tools → Actions** (in older UI this was called **Services** / Polish: **Usługi**).
+- Run action `weather.get_forecasts` and pass your weather entity to confirm forecast payload (hourly/daily) is available.
+
+### 3) Configure timezone (important)
+- Forecast timestamps often come as UTC (`+00:00`).
+- The panel converts forecast time to local time using the configured timezone.
+- In this repo, set timezone in `src/common/substitutions.yaml` under `timezone:`.
+- Example for Poland:
+
+```yaml
+timezone: "Europe/Warsaw"
+```
+
+- If you use a fork/variant, search your project for `timezone:` and `${timezone}` to verify all timezone references.
+
+### 4) Fetch forecasts with Display Tools actions
+- Open **Developer Tools → Actions** and run:
+
+```yaml
+action: display_tools.get_forecasts
+data:
+  entity_id: weather.home_assistant
+  type: hourly
+```
+
+- Then run daily:
+
+```yaml
+action: display_tools.get_forecasts
+data:
+  entity_id: weather.home_assistant
+  type: daily
+```
+
+- These actions populate:
+  - `sensor.display_tools_forecasts_hourly`
+  - `sensor.display_tools_forecasts_daily`
+- The panel reads forecasts from these sensors.
+
+### 5) Recommended automation (refresh every 30 minutes + HA start)
+
+Create automation in **Settings → Automations & Scenes → Automations → Create → (⋮) Edit in YAML**,  
+or add it directly in `/config/automations.yaml` (file mode):
+
+```yaml
+alias: Display Tools - refresh forecasts
+trigger:
+  - platform: homeassistant
+    event: start
+  - platform: time_pattern
+    minutes: "/30"
+action:
+  - action: display_tools.get_forecasts
+    data:
+      entity_id: weather.home_assistant
+      type: hourly
+  - action: display_tools.get_forecasts
+    data:
+      entity_id: weather.home_assistant
+      type: daily
+mode: single
+```
 
 ## 📖 Documentation
 - [Firmware](https://alaltitov.github.io/Guition-ESP32-S3-4848S040-DOCS)  (Need update, coming soon...)
